@@ -270,6 +270,18 @@ describe("ensureTagMeta", () => {
     expect(postLookups()).toBe(1);
   });
 
+  it("looks up a mostly known post when every tag is needed", async () => {
+    recordTagInfo(
+      ["a", "b", "c", "d"].map((tag) => ({ tag, count: 1, type: "tag" })),
+    );
+    servePost([{ tag: "rare", count: 1, type: "artist" }]);
+
+    await ensureTagMeta(post(8, "a b c d rare"));
+    expect(postLookups()).toBe(0);
+    await ensureTagMeta(post(8, "a b c d rare"), 1);
+    expect(readTagMeta().get("rare")?.category).toBe("artist");
+  });
+
   it("skips the request when the tags are already described", async () => {
     recordTagInfo([
       { tag: "x", count: 1, type: "tag" },

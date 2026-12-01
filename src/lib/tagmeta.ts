@@ -128,8 +128,9 @@ export async function fetchTagMetaForPost(id: number): Promise<boolean> {
   return true;
 }
 
-/** Posts looked up this session, so opening one twice costs one request. */
-const requested = new Set<number>();
+/** Lookups made this session, so opening a post twice costs one request and
+ * a second caller can wait for the one already under way. */
+const requested = new Map<number, Promise<void>>();
 /**
  * A post is covered once this share of its tags is known. Posts carry 50-170
  * tags with a long tail of rare ones, so asking for more than this makes
@@ -144,22 +145,29 @@ export const COVERAGE = 0.8;
  * profile reads, so browsing teaches the recommender as well as colouring the
  * tag list.
  */
-export async function ensureTagMeta(post: Post): Promise<void> {
+export async function ensureTagMeta(
+  post: Post,
+  /** Share of the post's tags that must be known to skip the lookup. */
+  coverage = COVERAGE,
+): Promise<void> {
   const tags = post.tags.split(/\s+/).filter(Boolean);
   if (tags.length === 0) return;
   // Wait for the stored cache, or this re-fetches tags it already knows.
   await loadTagMeta();
-  if (requested.has(post.id)) return;
+  const earlier = requested.get(post.id);
+  if (earlier) return earlier;
   const known = tags.filter((tag) => readTagMeta().has(tag)).length;
-  if (known / tags.length >= COVERAGE) return;
-  requested.add(post.id);
-  try {
-    await fetchTagMetaForPost(post.id);
-  } catch {
-    // A failed lookup just means uncoloured tags; not worth surfacing —
-    // but transient, so opening the post again may retry.
-    requested.delete(post.id);
-  }
+  if (known / tags.length >= coverage) return;
+  const lookup = fetchTagMetaForPost(post.id).then(
+    () => {},
+    () => {
+      // A failed lookup just means uncoloured tags; not worth surfacing —
+      // but transient, so opening the post again may retry.
+      requested.delete(post.id);
+    },
+  );
+  requested.set(post.id, lookup);
+  return lookup;
 }
 
 /** Order tags are shown in: who made it and what it is, before the details. */
