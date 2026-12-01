@@ -24,7 +24,6 @@ const HEADERS = { "Cache-Control": "private, no-store" };
 const mutationSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("toggleLike"), post: postSchema }),
   z.object({ action: z.literal("dismiss"), post: postSchema }),
-  z.object({ action: z.literal("undismiss"), id: z.number() }),
   z.object({ action: z.literal("clearDismissed") }),
   z.object({ action: z.literal("recordSeen"), ids: z.array(z.number()).max(500) }),
   z.object({ action: z.literal("setSeeds"), tags: z.array(z.string()).max(100) }),
@@ -86,10 +85,6 @@ export async function POST(req: NextRequest) {
         });
       case "dismiss":
         return NextResponse.json(store.dismiss(db, mutation.post), {
-          headers: HEADERS,
-        });
-      case "undismiss":
-        return NextResponse.json(store.undismiss(db, mutation.id), {
           headers: HEADERS,
         });
       case "clearDismissed":

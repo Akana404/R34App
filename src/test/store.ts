@@ -70,8 +70,6 @@ export function installStore(seed: Seed = {}): StoreHarness {
         return store.toggleLike(db, body.post);
       case "dismiss":
         return store.dismiss(db, body.post);
-      case "undismiss":
-        return store.undismiss(db, body.id);
       case "clearDismissed":
         return store.clearDismissed(db);
       case "recordSeen":

@@ -238,7 +238,6 @@ export function useStorageWarning(): boolean {
 type Mutation =
   | { action: "toggleLike"; post: Post }
   | { action: "dismiss"; post: Post }
-  | { action: "undismiss"; id: number }
   | { action: "clearDismissed" }
   | { action: "recordSeen"; ids: number[] }
   | { action: "setSeeds"; tags: string[] }
@@ -449,7 +448,7 @@ function rememberTasteDismissal(post: Post, dismissedAt: number) {
 
 /**
  * Keeps the profile in step with an authoritative slice: an entry the server
- * no longer has (evicted by a cap, or undismissed) must stop weighing in.
+ * no longer has (evicted by a cap, or cleared) must stop weighing in.
  */
 function dropTasteEntriesGone(
   key: "likes" | "dismissed",
@@ -585,21 +584,11 @@ export function useDismissed() {
     });
   }, []);
 
-  const undismiss = useCallback((id: number) => {
-    const current = content?.dismissed;
-    if (!current) return;
-    mutateSlice(
-      "dismissed",
-      current.filter((entry) => entry.id !== id),
-      { action: "undismiss", id },
-    );
-  }, []);
-
   const clearDismissed = useCallback(() => {
     mutateSlice("dismissed", NO_DISMISSED, { action: "clearDismissed" });
   }, []);
 
-  return { dismissed, dismissedIds, dismiss, undismiss, clearDismissed };
+  return { dismissed, dismissedIds, dismiss, clearDismissed };
 }
 
 export function useSeedTags() {
