@@ -270,6 +270,18 @@ describe("ensureTagMeta", () => {
     expect(postLookups()).toBe(0);
   });
 
+  it("reads the stored cache before deciding to ask", async () => {
+    harness = installStore({
+      tagMeta: ["a", "b", "c", "d"].map((tag) => [tag, 1, "tag"]),
+    });
+    servePost([]);
+
+    // Four of five tags stored: covered, without anyone having loaded the cache.
+    await ensureTagMeta(post(7, "a b c d rare"));
+
+    expect(postLookups()).toBe(0);
+  });
+
   it("stays quiet when the lookup fails", async () => {
     harness.route("/api/posts", () => {
       throw new Error("offline");
