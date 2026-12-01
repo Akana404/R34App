@@ -112,7 +112,9 @@ describe("POST /api/backup", () => {
       '{"hello":"world"}',
       "[1,2]",
       '{"forYou:likes":"[]"}',
-      '{"data":{"seen":[1]}}',
+      '{"app":"r34-browser","data":{"seen":[1]}}',
+      '{"data":{"likes":[]}}',
+      '{"app":"something-else","data":{"likes":[]}}',
     ]) {
       expect((await upload(body)).status).toBe(422);
     }
@@ -124,6 +126,6 @@ describe("POST /api/backup", () => {
       throw new Error("disk full");
     });
 
-    expect((await upload(JSON.stringify({ data: EMPTY }))).status).toBe(500);
+    expect((await upload(JSON.stringify({ app: "r34-browser", data: EMPTY }))).status).toBe(500);
   });
 });

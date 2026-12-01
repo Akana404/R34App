@@ -70,6 +70,7 @@ describe("normalizeBackup", () => {
 
   it("drops broken entries one at a time, and an invalid post without its like", () => {
     const result = normalizeBackup({
+      app: BACKUP_APP,
       data: {
         likes: [{ id: 1, post: post(1) }, { id: "nope" }, null, { id: 3, post: { id: 3 } }],
         dismissed: [{ tags: [] }, { id: 4 }],
@@ -94,7 +95,19 @@ describe("normalizeBackup", () => {
     const empty = { likes: [], dismissed: [], seeds: [], blocked: [] };
     expect(normalizeBackup(buildExport(empty))).toEqual(empty);
 
-    expect(normalizeBackup({ data: { seen: [1] } })).toBeNull();
+    expect(normalizeBackup({ app: BACKUP_APP, data: { seen: [1] } })).toBeNull();
+  });
+
+  it("refuses an envelope that isn't marked as this app's", () => {
+    const { app, ...unmarked } = buildExport({
+      likes: [like(1)],
+      dismissed: [],
+      seeds: [],
+      blocked: [],
+    });
+    expect(normalizeBackup({ ...unmarked, app })).not.toBeNull();
+    expect(normalizeBackup(unmarked)).toBeNull();
+    expect(normalizeBackup({ ...unmarked, app: "something-else" })).toBeNull();
   });
 
   it("refuses a raw localStorage dump", () => {

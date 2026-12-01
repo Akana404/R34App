@@ -98,12 +98,16 @@ function readDismissed(entry: unknown, now: number): DismissedPost[] {
 }
 
 /**
- * Reads the `data` of a backup envelope. Null means the input names no field
- * an import restores, which is how a caller tells "a backup of an empty store"
- * from "some unrelated JSON".
+ * Reads the `data` of a backup envelope. Null means the input isn't marked as
+ * this app's backup or names no field an import restores, which is how a caller
+ * tells "a backup of an empty store" from "some unrelated JSON".
  */
 export function normalizeBackup(input: unknown): NormalizedBackup | null {
-  if (!isObject(input) || !isObject(input.data)) return null;
+  // An import replaces everything, so a file from elsewhere must not pass.
+  // `version` can't tell formats apart: the old build already used 1 to 3.
+  if (!isObject(input) || input.app !== BACKUP_APP || !isObject(input.data)) {
+    return null;
+  }
 
   const { data } = input;
   if (!FIELDS.some((field) => data[field] !== undefined)) return null;
