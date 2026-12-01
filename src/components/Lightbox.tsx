@@ -9,6 +9,7 @@ import {
   ensureTagMeta,
   groupTagsByCategory,
   loadTagMeta,
+  readTagMeta,
   useTagMeta,
 } from "@/lib/tagmeta";
 import { useFocusTrap } from "@/lib/useFocusTrap";
@@ -55,6 +56,9 @@ const PREFETCH_WITHIN = 4;
 /** How long a post has to stay in view before its tags are looked up. */
 const LOOKUP_DELAY_MS = 400;
 
+/** "More like this" searches with the tags it knows if a lookup takes longer. */
+const SIMILAR_WAIT_MS = 3000;
+
 /** Booru-style colours: who drew it, who is in it, what it is from. */
 const CATEGORY_STYLE: Record<string, string> = {
   artist: "bg-rose-500/15 text-rose-200 hover:bg-rose-500/25",
@@ -91,6 +95,7 @@ export function Lightbox({
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [showInfo, setShowInfo] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [findingSimilar, setFindingSimilar] = useState(false);
 
   // The index is allowed past the posts loaded so far: stepping off the end
   // of a feed that has more pages lands on a "loading" frame, which becomes
@@ -112,6 +117,7 @@ export function Lightbox({
     setShownId(post?.id);
     setLoaded(false);
     setFileFailed(false);
+    setFindingSimilar(false);
   }
 
   const go = useCallback(
@@ -187,6 +193,33 @@ export function Lightbox({
       }
     }
   }, [posts, index]);
+
+  // Bumped when the post changes or the viewer closes, so a search still
+  // waiting on its lookup can't navigate away from what the reader moved to.
+  const similarRun = useRef(0);
+  const postId = post?.id;
+  useEffect(
+    () => () => {
+      similarRun.current++;
+    },
+    [postId],
+  );
+
+  /** Searches the post's rarest tags, so every one of them has to be known:
+   * an undescribed artist would be passed over for a mediocre known tag. */
+  async function searchSimilar() {
+    if (!post || findingSimilar) return;
+    const run = similarRun.current;
+    setFindingSimilar(true);
+    await Promise.race([
+      ensureTagMeta(post, 1),
+      new Promise((resolve) => setTimeout(resolve, SIMILAR_WAIT_MS)),
+    ]);
+    if (run !== similarRun.current) return;
+    const similar = distinctiveTags(post, 3, readTagMeta()).join(" ");
+    onClose();
+    router.push(similar ? `/?tags=${encodeURIComponent(similar)}` : "/");
+  }
 
   const liked = post ? isLiked(post.id) : false;
   const video = post ? isVideo(post) : false;
@@ -416,15 +449,11 @@ export function Lightbox({
           </button>
         )}
         <button
-          onClick={() => {
-            if (!post) return;
-            const similar = distinctiveTags(post, 3, tagMeta).join(" ");
-            onClose();
-            router.push(similar ? `/?tags=${encodeURIComponent(similar)}` : "/");
-          }}
+          onClick={() => void searchSimilar()}
           disabled={!post}
+          aria-busy={findingSimilar}
           aria-label="More like this"
-          className="flex min-h-11 items-center gap-2 rounded-full bg-neutral-800 px-5 text-sm text-neutral-200 hover:bg-neutral-700"
+          className="flex min-h-11 items-center gap-2 rounded-full bg-neutral-800 px-5 text-sm text-neutral-200 hover:bg-neutral-700 aria-busy:opacity-50"
         >
           <SimilarIcon className="size-5" />
           <span className="max-sm:hidden">More like this</span>

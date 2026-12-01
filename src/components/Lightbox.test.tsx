@@ -155,6 +155,20 @@ describe("Lightbox", () => {
     expect(push).toHaveBeenCalledWith("/?tags=miku_(vocaloid)");
   });
 
+  it("drops a pending 'more like this' when the viewer closes", async () => {
+    let finish = () => {};
+    ensureTagMeta.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    const { onClose, user, view } = open([post(1)]);
+    await user.click(screen.getByRole("button", { name: "More like this" }));
+    view.unmount();
+    finish();
+    await harness.settle();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("only offers 'not interested' where the feed learns from it", async () => {
     open(three);
     expect(screen.queryByRole("button", { name: "Not interested" })).toBeNull();
