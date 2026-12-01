@@ -3,7 +3,7 @@ import { act } from "@testing-library/react";
 import { vi, type Mock } from "vitest";
 import { createSchema, type Db } from "@/lib/db";
 import { hydrateContent, resetContent } from "@/lib/prefs";
-import type { StoreContent } from "@/lib/state";
+import type { StoreContent, TagMetaEntry } from "@/lib/state";
 import * as store from "@/lib/store";
 import { resetTagMeta } from "@/lib/tagmeta";
 
@@ -32,7 +32,7 @@ export interface StoreHarness {
 
 export interface Seed extends Partial<StoreContent> {
   seen?: number[];
-  tagMeta?: store.TagMetaEntry[];
+  tagMeta?: TagMetaEntry[];
 }
 
 export function installStore(seed: Seed = {}): StoreHarness {
@@ -43,11 +43,14 @@ export function installStore(seed: Seed = {}): StoreHarness {
   store.replaceSnapshot(db, {
     likes: seed.likes ?? [],
     dismissed: seed.dismissed ?? [],
-    seen: seed.seen ?? [],
     seeds: seed.seeds ?? [],
     blocked: seed.blocked ?? [],
-    tagMeta: seed.tagMeta,
   });
+  store.recordSeen(db, seed.seen ?? []);
+  store.recordTagInfo(
+    db,
+    (seed.tagMeta ?? []).map(([tag, count, type]) => ({ tag, count, type })),
+  );
 
   const routes = new Map<string, Route>();
   let writesBroken = false;

@@ -199,8 +199,6 @@ export function readLikePosts(db: Db): Post[] {
   });
 }
 
-export type { TagMetaEntry };
-
 /**
  * Everything a backup carries: the likes *with* their posts (a like whose
  * blob is missing or unreadable is still exported, without it), dismissals,
@@ -373,18 +371,11 @@ export function recordTagInfo(db: Db, entries: TagInfo[]): void {
   })();
 }
 
-export interface SnapshotImport extends StoreContent {
-  seen?: number[];
-  tagMeta?: TagMetaEntry[];
-}
-
 /**
  * Replaces the store in one transaction — either all of it lands or none of
- * it does. The caches (`seen`, `tagMeta`) are only replaced when given: the
- * in-app import (`/api/backup`) leaves them alone, the cold-start CLI brings
- * its own.
+ * it does. The caches (seen ids, tag metadata) are left alone.
  */
-export function replaceSnapshot(db: Db, next: SnapshotImport): void {
+export function replaceSnapshot(db: Db, next: StoreContent): void {
   db.transaction(() => {
     for (const table of ["likes", "dismissed", "seeds", "blocked_tags"]) {
       db.prepare(`DELETE FROM ${table}`).run();
@@ -417,16 +408,6 @@ export function replaceSnapshot(db: Db, next: SnapshotImport): void {
       );
     }
 
-    if (next.seen) {
-      db.prepare("DELETE FROM seen").run();
-      const insertSeen = db.prepare(
-        "INSERT INTO seen (id, ord) VALUES (?, ?) ON CONFLICT(id) DO NOTHING",
-      );
-      next.seen
-        .slice(-MAX_SEEN)
-        .forEach((id, index) => insertSeen.run(id, index + 1));
-    }
-
     const insertSeed = db.prepare("INSERT INTO seeds (tag, ord) VALUES (?, ?)");
     [...new Set(next.seeds.map((tag) => tag.trim()).filter(Boolean))].forEach(
       (tag, index) => insertSeed.run(tag, index),
@@ -438,18 +419,5 @@ export function replaceSnapshot(db: Db, next: SnapshotImport): void {
     sanitizeBlockedTags(next.blocked)
       .slice(0, MAX_BLOCKED_TAGS)
       .forEach((tag, index) => insertBlocked.run(tag, index));
-
-    if (next.tagMeta?.length) {
-      db.prepare("DELETE FROM tag_meta").run();
-      const insertMeta = db.prepare(
-        `INSERT INTO tag_meta (tag, count, category, touched) VALUES (?, ?, ?, ?)
-         ON CONFLICT(tag) DO NOTHING`,
-      );
-      next.tagMeta
-        .slice(-MAX_TAGS)
-        .forEach(([tag, count, category], index) =>
-          insertMeta.run(tag, count, category, index + 1),
-        );
-    }
   })();
 }

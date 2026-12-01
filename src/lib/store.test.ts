@@ -306,7 +306,7 @@ describe("readExport", () => {
 });
 
 describe("replaceSnapshot", () => {
-  it("leaves the caches alone when they aren't given", () => {
+  it("leaves the caches alone", () => {
     toggleLike(db, post(1));
     recordSeen(db, [5, 6]);
     recordTagInfo(db, [{ tag: "a", count: 3, type: "artist" }]);
@@ -327,10 +327,8 @@ describe("replaceSnapshot", () => {
         { id: 9, tags: ["x"], score: 5, rating: "safe", likedAt: 10, post: post(9) },
       ],
       dismissed: [{ id: 8, tags: ["y"], dismissedAt: 11 }],
-      seen: [7],
       seeds: ["new"],
       blocked: ["-gore", "rating:safe"],
-      tagMeta: [["x", 3, "artist"]],
     });
 
     expect(readSnapshot(db)).toMatchObject({
@@ -339,9 +337,7 @@ describe("replaceSnapshot", () => {
       seeds: ["new"],
       blocked: ["gore"],
     });
-    expect(readSeen(db)).toEqual([7]);
     expect(readLikePosts(db)).toEqual([post(9)]);
-    expect(readTagMeta(db)).toEqual([["x", 3, "artist"]]);
   });
 
   it("applies the caps to an oversized import", () => {
@@ -354,12 +350,10 @@ describe("replaceSnapshot", () => {
         likedAt: i,
       })),
       dismissed: [],
-      seen: Array.from({ length: MAX_SEEN + 3 }, (_, i) => i + 1),
       seeds: [],
       blocked: [],
     });
 
     expect(readLikes(db)).toHaveLength(MAX_LIKES);
-    expect(readSeen(db)).toHaveLength(MAX_SEEN);
   });
 });
