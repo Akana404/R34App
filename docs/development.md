@@ -9,11 +9,22 @@ npm ci
 npm run dev
 ```
 
+`better-sqlite3` is a native module. If `npm ci` has to compile it, you need
+Python 3 and a C++ toolchain (Debian: `build-essential python3`, Windows: Visual
+Studio Build Tools).
+
 Open [http://localhost:3000](http://localhost:3000). The SQLite file is created
-on first run at `data/r34-browser.sqlite` (override with `DB_PATH` in `.env`).
+on first run at `data/r34-browser.sqlite`.
 
 The invariants behind the code are documented in [CLAUDE.md](../CLAUDE.md), the
 upstream API in [RULE34_API.md](RULE34_API.md).
+
+## Optional environment variables
+
+Set these in `.env` when running from source:
+
+- `DB_PATH` — where the SQLite file lives (default `data/r34-browser.sqlite`)
+- `ALLOWED_DEV_ORIGIN` — IP of this machine on your LAN, to open the dev server from another device (e.g. `192.168.1.50`)
 
 ## Scripts
 
