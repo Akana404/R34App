@@ -5,7 +5,12 @@ import { useRouter } from "next/navigation";
 import { isVideo, type Post } from "@/lib/types";
 import { useDismissed, useLikes } from "@/lib/prefs";
 import { distinctiveTags } from "@/lib/recommend";
-import { ensureTagMeta, groupTagsByCategory, useTagMeta } from "@/lib/tagmeta";
+import {
+  ensureTagMeta,
+  groupTagsByCategory,
+  loadTagMeta,
+  useTagMeta,
+} from "@/lib/tagmeta";
 import { useFocusTrap } from "@/lib/useFocusTrap";
 import {
   ChevronLeftIcon,
@@ -46,6 +51,9 @@ const SWIPE_PX = 60;
 
 /** Start fetching this many posts before the end, so paging feels seamless. */
 const PREFETCH_WITHIN = 4;
+
+/** How long a post has to stay in view before its tags are looked up. */
+const LOOKUP_DELAY_MS = 400;
 
 /** Booru-style colours: who drew it, who is in it, what it is from. */
 const CATEGORY_STYLE: Record<string, string> = {
@@ -156,11 +164,19 @@ export function Lightbox({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [go, onClose]);
 
-  // Describe the tags of the post being viewed — one small request that also
-  // teaches the taste profile from posts the user merely looked at.
+  // The stored cache comes from our own server, so it costs no API request.
   useEffect(() => {
-    if (post) void ensureTagMeta(post);
-  }, [post]);
+    void loadTagMeta();
+  }, []);
+
+  // Describe the tags of the post being viewed — only while the panel showing
+  // them is open, and only once the reader settles on a post: every lookup
+  // counts against the API's rate limit.
+  useEffect(() => {
+    if (!post || !showInfo) return;
+    const timer = setTimeout(() => void ensureTagMeta(post), LOOKUP_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [post, showInfo]);
 
   // Warm the neighbours so paging through images never shows an empty frame.
   useEffect(() => {
