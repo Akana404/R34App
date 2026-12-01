@@ -2,16 +2,13 @@ import type {
   AppSnapshot,
   DismissedPost,
   LikedPost,
-  TagMetaEntry,
 } from "@/lib/state";
 import { postSchema } from "@/lib/types";
 
 /**
  * The backup file format, and the one parser that reads it.
  *
- * Shared by the in-app import (`/api/backup`) and the cold-start CLI
- * (`scripts/import-backup.mjs`), so a file the app exports is always a file
- * either of them can read. Free of server imports and of `"use client"`.
+ * Free of server imports and of `"use client"`.
  *
  * Reading is deliberately forgiving: every field is validated on its own and
  * bad entries are dropped individually — one unreadable like must not cost
@@ -34,25 +31,11 @@ export interface BackupEnvelope {
 export interface NormalizedBackup {
   likes: LikedPost[];
   dismissed: DismissedPost[];
-  seen: number[];
   seeds: string[];
   blocked: string[];
-  tagMeta: TagMetaEntry[];
 }
 
-type Field = keyof NormalizedBackup;
-
-/** Keys the old localStorage build kept each field under. */
-const LOCAL_STORAGE_KEYS: Record<Field, string> = {
-  likes: "forYou:likes",
-  dismissed: "forYou:dismissed",
-  seen: "forYou:seen",
-  seeds: "forYou:seeds",
-  blocked: "blockedTags",
-  tagMeta: "tagMeta",
-};
-
-const CONTENT_FIELDS: Field[] = ["likes", "dismissed", "seeds", "blocked"];
+const FIELDS: (keyof NormalizedBackup)[] = ["likes", "dismissed", "seeds", "blocked"];
 
 export function buildExport(
   content: BackupContent,
@@ -79,27 +62,12 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/** localStorage dumps often keep the values as their raw JSON strings. */
-function decode(value: unknown): unknown {
-  if (typeof value !== "string") return value;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return undefined;
-  }
-}
-
 function asArray(value: unknown): unknown[] {
-  const decoded = decode(value);
-  return Array.isArray(decoded) ? decoded : [];
+  return Array.isArray(value) ? value : [];
 }
 
 function readTags(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.filter((tag): tag is string => typeof tag === "string");
-  }
-  if (typeof value === "string") return value.split(/\s+/).filter(Boolean);
-  return [];
+  return asArray(value).filter((tag): tag is string => typeof tag === "string");
 }
 
 function readLike(entry: unknown, now: number): LikedPost[] {
@@ -129,73 +97,24 @@ function readDismissed(entry: unknown, now: number): DismissedPost[] {
   ];
 }
 
-/** Tag metadata was stored either as [tag, count, category] or as an object. */
-function readTagMetaEntries(value: unknown): TagMetaEntry[] {
-  const decoded = decode(value);
-  if (Array.isArray(decoded)) {
-    return decoded.flatMap((entry): TagMetaEntry[] =>
-      Array.isArray(entry) &&
-      typeof entry[0] === "string" &&
-      isFiniteNumber(entry[1])
-        ? [[entry[0], entry[1], String(entry[2] ?? "tag")]]
-        : [],
-    );
-  }
-  if (isObject(decoded)) {
-    return Object.entries(decoded).flatMap(([tag, meta]): TagMetaEntry[] =>
-      Array.isArray(meta) && isFiniteNumber(meta[0])
-        ? [[tag, meta[0], String(meta[1] ?? "tag")]]
-        : [],
-    );
-  }
-  return [];
-}
-
 /**
- * Reduces a backup envelope (this app's export, or the old localStorage
- * build's) or a flat dump of the raw localStorage keys to one shape.
- *
- * `present` lists the fields the input actually named, which is how a caller
- * tells "a backup of an empty store" from "some unrelated JSON" — the latter
- * comes back as null.
+ * Reads the `data` of a backup envelope. Null means the input names no field
+ * an import restores, which is how a caller tells "a backup of an empty store"
+ * from "some unrelated JSON".
  */
-export function normalizeBackup(
-  input: unknown,
-): { backup: NormalizedBackup; present: Field[] } | null {
-  if (!isObject(input)) return null;
+export function normalizeBackup(input: unknown): NormalizedBackup | null {
+  if (!isObject(input) || !isObject(input.data)) return null;
 
-  const source = isObject(input.data) ? input.data : input;
-  const pick = (field: Field) =>
-    source[field] !== undefined
-      ? source[field]
-      : source[LOCAL_STORAGE_KEYS[field]];
-
-  const present = (Object.keys(LOCAL_STORAGE_KEYS) as Field[]).filter(
-    (field) => pick(field) !== undefined,
-  );
-  if (present.length === 0) return null;
+  const { data } = input;
+  if (!FIELDS.some((field) => data[field] !== undefined)) return null;
 
   const now = Date.now();
   return {
-    present,
-    backup: {
-      likes: asArray(pick("likes")).flatMap((entry) => readLike(entry, now)),
-      dismissed: asArray(pick("dismissed")).flatMap((entry) =>
-        readDismissed(entry, now),
-      ),
-      seen: asArray(pick("seen")).filter(isFiniteNumber),
-      seeds: asArray(pick("seeds")).filter(
-        (tag): tag is string => typeof tag === "string",
-      ),
-      blocked: asArray(pick("blocked")).filter(
-        (tag): tag is string => typeof tag === "string",
-      ),
-      tagMeta: readTagMetaEntries(pick("tagMeta")),
-    },
+    likes: asArray(data.likes).flatMap((entry) => readLike(entry, now)),
+    dismissed: asArray(data.dismissed).flatMap((entry) =>
+      readDismissed(entry, now),
+    ),
+    seeds: readTags(data.seeds),
+    blocked: readTags(data.blocked),
   };
-}
-
-/** True when the input names at least one field an in-app import restores. */
-export function hasBackupContent(present: Field[]): boolean {
-  return present.some((field) => CONTENT_FIELDS.includes(field));
 }

@@ -3,7 +3,6 @@ import {
   BACKUP_APP,
   BACKUP_VERSION,
   buildExport,
-  hasBackupContent,
   normalizeBackup,
 } from "@/lib/backup";
 import type { Post } from "@/lib/types";
@@ -66,24 +65,7 @@ describe("normalizeBackup", () => {
       JSON.parse(JSON.stringify(buildExport(content))),
     );
 
-    expect(result?.backup).toMatchObject(content);
-    expect(hasBackupContent(result!.present)).toBe(true);
-  });
-
-  it("accepts a flat dump of the old localStorage keys, values as JSON strings", () => {
-    const result = normalizeBackup({
-      "forYou:likes": JSON.stringify([{ id: 1, tags: "a b", likedAt: 1 }]),
-      "forYou:seen": "[4,5]",
-      blockedTags: '["gore"]',
-      tagMeta: JSON.stringify({ a: [10, "artist"] }),
-    });
-
-    expect(result?.backup).toMatchObject({
-      likes: [{ id: 1, tags: ["a", "b"], score: 0, rating: "" }],
-      seen: [4, 5],
-      blocked: ["gore"],
-      tagMeta: [["a", 10, "artist"]],
-    });
+    expect(result).toEqual(content);
   });
 
   it("drops broken entries one at a time, and an invalid post without its like", () => {
@@ -95,11 +77,11 @@ describe("normalizeBackup", () => {
       },
     });
 
-    expect(result?.backup.likes.map((entry) => entry.id)).toEqual([1, 3]);
-    expect(result?.backup.likes[0].post).toEqual(post(1));
-    expect(result?.backup.likes[1].post).toBeUndefined();
-    expect(result?.backup.dismissed.map((entry) => entry.id)).toEqual([4]);
-    expect(result?.backup.seeds).toEqual(["ok"]);
+    expect(result?.likes.map((entry) => entry.id)).toEqual([1, 3]);
+    expect(result?.likes[0].post).toEqual(post(1));
+    expect(result?.likes[1].post).toBeUndefined();
+    expect(result?.dismissed.map((entry) => entry.id)).toEqual([4]);
+    expect(result?.seeds).toEqual(["ok"]);
   });
 
   it("returns null for input that names no field at all", () => {
@@ -108,13 +90,14 @@ describe("normalizeBackup", () => {
     expect(normalizeBackup("text")).toBeNull();
   });
 
-  it("tells an empty backup apart from a file carrying only caches", () => {
-    const empty = normalizeBackup(
-      buildExport({ likes: [], dismissed: [], seeds: [], blocked: [] }),
-    );
-    expect(empty && hasBackupContent(empty.present)).toBe(true);
+  it("accepts an empty backup but not a file carrying only caches", () => {
+    const empty = { likes: [], dismissed: [], seeds: [], blocked: [] };
+    expect(normalizeBackup(buildExport(empty))).toEqual(empty);
 
-    const cachesOnly = normalizeBackup({ "forYou:seen": [1] });
-    expect(cachesOnly && hasBackupContent(cachesOnly.present)).toBe(false);
+    expect(normalizeBackup({ data: { seen: [1] } })).toBeNull();
+  });
+
+  it("refuses a raw localStorage dump", () => {
+    expect(normalizeBackup({ "forYou:likes": "[]" })).toBeNull();
   });
 });
