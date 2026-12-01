@@ -13,13 +13,6 @@ import Database from "better-sqlite3";
  * change (a new NOT NULL column, say) needs an ALTER written by hand.
  */
 
-export class DbError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = "DbError";
-  }
-}
-
 const DEFAULT_PATH = "data/r34-browser.sqlite";
 
 const SCHEMA = `
@@ -97,6 +90,6 @@ export function getDb(): Db {
     cached = createSchema(db);
     return cached;
   } catch (err) {
-    throw new DbError(`could not open the database at ${file}`, { cause: err });
+    throw new Error(`could not open the database at ${file}`, { cause: err });
   }
 }

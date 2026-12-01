@@ -46,16 +46,12 @@ export const postSchema = z.object({
 
 export type Post = z.infer<typeof postSchema>;
 
-export const postsResponseSchema = z.array(postSchema);
-
 export const autocompleteEntrySchema = z.object({
   label: z.string(),
   value: z.string(),
 });
 
 export type AutocompleteEntry = z.infer<typeof autocompleteEntrySchema>;
-
-export const autocompleteResponseSchema = z.array(autocompleteEntrySchema);
 
 export const PAGE_SIZE = 100;
 
