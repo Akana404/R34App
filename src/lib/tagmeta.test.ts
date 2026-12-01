@@ -180,6 +180,18 @@ describe("fetchTagMetaForPost", () => {
     expect(readTagMeta().size).toBe(0);
   });
 
+  it("sends nothing for a while after a 429", async () => {
+    harness.fetchMock.mockResolvedValueOnce(new Response("", { status: 429 }));
+    await expect(fetchTagMetaForPost(1)).rejects.toThrow("rate limited");
+    await expect(fetchTagMetaForPost(2)).rejects.toThrow("rate limited");
+    expect(harness.fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 61_000);
+    servePost([{ tag: "a", count: 1, type: "tag" }]);
+    await expect(fetchTagMetaForPost(2)).resolves.toBe(true);
+    vi.restoreAllMocks();
+  });
+
   it("reports failure when the post carries no tag_info", async () => {
     harness.route("/api/posts", () => [{ id: 1 }]);
     await expect(fetchTagMetaForPost(1)).resolves.toBe(false);

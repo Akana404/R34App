@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { hydrateContent } from "@/lib/prefs";
+import { shouldRetry } from "@/lib/rateLimit";
 import type { AppSnapshot } from "@/lib/state";
 
 export function Providers({
@@ -22,7 +23,7 @@ export function Providers({
         defaultOptions: {
           queries: {
             staleTime: 60_000,
-            retry: 1,
+            retry: shouldRetry,
             refetchOnWindowFocus: false,
           },
         },

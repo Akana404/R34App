@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { postMutation } from "@/lib/prefs";
+import { isRateLimited, noteRateLimit, RateLimited } from "@/lib/rateLimit";
 import type { Post, TagCategory, TagMetaMap, TagInfo } from "@/lib/types";
 
 /**
@@ -111,9 +112,14 @@ export function recordTagInfo(entries: TagInfo[]) {
  * callers can tell "don't bother again" from "try again later".
  */
 export async function fetchTagMetaForPost(id: number): Promise<boolean> {
+  if (isRateLimited()) throw new RateLimited();
   const res = await fetch(
     `/api/posts?tags=${encodeURIComponent(`id:${id}`)}&page=0&limit=1&tagInfo=1`,
   );
+  if (res.status === 429) {
+    noteRateLimit();
+    throw new RateLimited();
+  }
   if (!res.ok) throw new Error(`tag lookup failed (${res.status})`);
   const posts = (await res.json()) as { tag_info?: TagInfo[] }[];
   const info = posts[0]?.tag_info;
