@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { postMutation } from "@/lib/prefs";
 import type { Post, TagCategory, TagMetaMap, TagInfo } from "@/lib/types";
 
@@ -73,13 +73,6 @@ export function loadTagMeta(): Promise<void> {
       pending = null;
     });
   return pending;
-}
-
-/** Loads the cache once, for a component that is going to read it. */
-export function useTagMetaLoader() {
-  useEffect(() => {
-    void loadTagMeta();
-  }, []);
 }
 
 /** Reads the store outside React, for background work that shouldn't

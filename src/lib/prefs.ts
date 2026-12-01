@@ -20,14 +20,8 @@ export {
   MAX_DISMISSED,
   MAX_LIKES,
   MAX_SEEN,
-  TASTE_WINDOW,
 } from "@/lib/state";
-export type {
-  DismissedPost,
-  DismissRef,
-  LikedPost,
-  LikeRef,
-} from "@/lib/state";
+export type { DismissedPost, LikedPost } from "@/lib/state";
 
 /**
  * The app's state, as the browser sees it.

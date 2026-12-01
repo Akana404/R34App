@@ -3,8 +3,7 @@ import {
   isGif,
   isVideo,
   postSchema,
-  postsResponseSchema,
-  autocompleteResponseSchema,
+  autocompleteEntrySchema,
   type Post,
 } from "@/lib/types";
 
@@ -54,21 +53,16 @@ describe("postSchema", () => {
     delete withoutWidth.width;
     expect(() => postSchema.parse(withoutWidth)).toThrow();
   });
-
-  it("validates a whole page of posts", () => {
-    expect(postsResponseSchema.parse([raw, raw])).toHaveLength(2);
-  });
 });
 
-describe("autocompleteResponseSchema", () => {
-  it("accepts label/value pairs", () => {
-    expect(
-      autocompleteResponseSchema.parse([{ label: "miku (5)", value: "miku" }]),
-    ).toHaveLength(1);
+describe("autocompleteEntrySchema", () => {
+  it("accepts a label/value pair", () => {
+    const entry = { label: "miku (5)", value: "miku" };
+    expect(autocompleteEntrySchema.parse(entry)).toEqual(entry);
   });
 
-  it("rejects entries without a value to search for", () => {
-    expect(() => autocompleteResponseSchema.parse([{ label: "miku" }])).toThrow();
+  it("rejects an entry without a value to search for", () => {
+    expect(() => autocompleteEntrySchema.parse({ label: "miku" })).toThrow();
   });
 });
 
