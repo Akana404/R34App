@@ -28,7 +28,6 @@ import {
   setBlockedTags,
   setSeeds,
   toggleLike,
-  undismiss,
 } from "@/lib/store";
 import type { Post } from "@/lib/types";
 
@@ -103,11 +102,10 @@ describe("dismissed", () => {
     expect(readDismissed(db)[0].tags).toEqual(["artist_a", "character_b"]);
   });
 
-  it("undismisses and clears", () => {
+  it("clears all dismissals", () => {
     dismiss(db, post(1));
     dismiss(db, post(2));
 
-    expect(undismiss(db, 1).map((entry) => entry.id)).toEqual([2]);
     expect(clearDismissed(db)).toEqual([]);
   });
 

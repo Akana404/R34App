@@ -262,16 +262,12 @@ describe("useDismissed", () => {
     expect(result.current.dismissed).toHaveLength(1);
   });
 
-  it("undismisses a single post and clears them all", async () => {
+  it("clears all dismissals", async () => {
     const { result } = renderHook(() => useDismissed());
     act(() => result.current.dismiss(post(1)));
     await harness.settle();
     act(() => result.current.dismiss(post(2)));
     await harness.settle();
-
-    act(() => result.current.undismiss(1));
-    await harness.settle();
-    expect(result.current.dismissed.map((d) => d.id)).toEqual([2]);
 
     act(() => result.current.clearDismissed());
     await harness.settle();

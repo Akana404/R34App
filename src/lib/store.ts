@@ -292,11 +292,6 @@ export function dismiss(db: Db, post: Post): DismissRef[] {
   return readDismissRefs(db);
 }
 
-export function undismiss(db: Db, id: number): DismissRef[] {
-  db.prepare("DELETE FROM dismissed WHERE id = ?").run(id);
-  return readDismissRefs(db);
-}
-
 export function clearDismissed(db: Db): DismissRef[] {
   db.prepare("DELETE FROM dismissed").run();
   return readDismissRefs(db);

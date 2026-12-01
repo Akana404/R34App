@@ -12,7 +12,6 @@ const store = {
   readTaste: vi.fn(),
   toggleLike: vi.fn(),
   dismiss: vi.fn(),
-  undismiss: vi.fn(),
   clearDismissed: vi.fn(),
   recordSeen: vi.fn(),
   setSeeds: vi.fn(),
@@ -122,13 +121,11 @@ describe("POST /api/state", () => {
 
   it("passes each of the other mutations through", async () => {
     store.dismiss.mockReturnValue([]);
-    store.undismiss.mockReturnValue([]);
     store.clearDismissed.mockReturnValue([]);
     store.setSeeds.mockReturnValue(["a"]);
     store.setBlockedTags.mockReturnValue(["b"]);
 
     await mutate({ action: "dismiss", post: post(2) });
-    await mutate({ action: "undismiss", id: 2 });
     await mutate({ action: "clearDismissed" });
     await mutate({ action: "recordSeen", ids: [1, 2] });
     await mutate({ action: "setSeeds", tags: ["a"] });
@@ -139,7 +136,6 @@ describe("POST /api/state", () => {
     });
 
     expect(store.dismiss).toHaveBeenCalledWith(expect.anything(), post(2));
-    expect(store.undismiss).toHaveBeenCalledWith(expect.anything(), 2);
     expect(store.clearDismissed).toHaveBeenCalled();
     expect(store.recordSeen).toHaveBeenCalledWith(expect.anything(), [1, 2]);
     expect(store.setSeeds).toHaveBeenCalledWith(expect.anything(), ["a"]);
@@ -155,10 +151,10 @@ describe("POST /api/state", () => {
     expect((await mutate({ action: "toggleLike", post: { id: 1 } })).status).toBe(
       400,
     );
-    expect((await mutate({ action: "undismiss", id: "one" })).status).toBe(400);
+    expect((await mutate({ action: "recordSeen", ids: ["one"] })).status).toBe(400);
 
     expect(store.toggleLike).not.toHaveBeenCalled();
-    expect(store.undismiss).not.toHaveBeenCalled();
+    expect(store.recordSeen).not.toHaveBeenCalled();
   });
 
   it("reports a failing write as a server error", async () => {
