@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Lightbox } from "@/components/Lightbox";
@@ -186,9 +186,30 @@ describe("Lightbox", () => {
     expect(screen.getByAltText("post 3")).toBeTruthy();
   });
 
-  it("looks up the tags of the post being viewed", () => {
-    open(three, 1);
-    expect(ensureTagMeta).toHaveBeenCalledTimes(1);
+  it("looks up a post's tags only with the panel open, once it settles", () => {
+    vi.useFakeTimers();
+    try {
+      const { view } = open(three, 0);
+      vi.advanceTimersByTime(1000);
+      expect(ensureTagMeta).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "Post details" }));
+      for (const index of [1, 2]) {
+        vi.advanceTimersByTime(100);
+        view.rerender(
+          <Lightbox
+            posts={three}
+            index={index}
+            onIndexChange={vi.fn()}
+            onClose={vi.fn()}
+          />,
+        );
+      }
+      vi.advanceTimersByTime(1000);
+      expect(ensureTagMeta).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("groups the tags it knows the categories of", async () => {
