@@ -2,15 +2,18 @@
 
 import { useEffect, useRef } from "react";
 import { useTaste } from "@/lib/prefs";
-import { fetchTagMetaForPost, loadTagMeta, readTagMeta } from "@/lib/tagmeta";
+import {
+  COVERAGE,
+  fetchTagMetaForPost,
+  loadTagMeta,
+  readTagMeta,
+} from "@/lib/tagmeta";
 
 /** Pause between lookups — this is a background nicety, not a race. */
 const DELAY_MS = 1500;
 /** After a failed lookup (a 429, a flaky network), stand back a while
  * instead of hammering on at the regular pace. */
 const ERROR_BACKOFF_MS = 60_000;
-/** A post counts as covered once most of its tags are known. */
-const COVERAGE = 0.8;
 
 /**
  * Fills the tag metadata store from liked posts, one lookup at a time.

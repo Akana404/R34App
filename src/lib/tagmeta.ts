@@ -124,8 +124,12 @@ export async function fetchTagMetaForPost(id: number): Promise<boolean> {
 
 /** Posts looked up this session, so opening one twice costs one request. */
 const requested = new Set<number>();
-/** A post is covered once this share of its tags is known. */
-const COVERAGE = 0.9;
+/**
+ * A post is covered once this share of its tags is known. Posts carry 50-170
+ * tags with a long tail of rare ones, so asking for more than this makes
+ * nearly every post a lookup however full the cache is.
+ */
+export const COVERAGE = 0.8;
 
 /**
  * Makes sure the tags of a post the user is *looking at* are described.
@@ -135,9 +139,11 @@ const COVERAGE = 0.9;
  * tag list.
  */
 export async function ensureTagMeta(post: Post): Promise<void> {
-  if (requested.has(post.id)) return;
   const tags = post.tags.split(/\s+/).filter(Boolean);
   if (tags.length === 0) return;
+  // Wait for the stored cache, or this re-fetches tags it already knows.
+  await loadTagMeta();
+  if (requested.has(post.id)) return;
   const known = tags.filter((tag) => readTagMeta().has(tag)).length;
   if (known / tags.length >= COVERAGE) return;
   requested.add(post.id);
