@@ -82,6 +82,7 @@ src/
     store.ts                  # Every read/write, caps enforced in SQL
     prefs.ts                  # Client mirror + the browser-local switches
     recommend.ts              # Taste profile + For You query builder
+    rateLimit.ts              # 429 handling: lookup pause, no retries
     tagmeta.ts                # Per-tag category/count cache
   components/
     SearchBar.tsx             # Tag chips + autocomplete dropdown
