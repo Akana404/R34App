@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { buildExport, hasBackupContent, normalizeBackup } from "@/lib/backup";
+import { buildExport, normalizeBackup } from "@/lib/backup";
 import { getDb } from "@/lib/db";
 import { logError, logInfo, logWarn } from "@/lib/log";
 import * as store from "@/lib/store";
@@ -64,15 +64,15 @@ export async function POST(req: NextRequest) {
 
   // Unrelated JSON must never wipe the store — the file has to name at least
   // one of the fields an import restores.
-  const normalized = normalizeBackup(body);
-  if (!normalized || !hasBackupContent(normalized.present)) {
+  const backup = normalizeBackup(body);
+  if (!backup) {
     logWarn("backup", "import refused: no restorable fields in the file (422)");
     return NextResponse.json(
       { error: "nothing recognisable" },
       { status: 422 },
     );
   }
-  const { likes, dismissed, seeds, blocked } = normalized.backup;
+  const { likes, dismissed, seeds, blocked } = backup;
 
   try {
     const db = getDb();

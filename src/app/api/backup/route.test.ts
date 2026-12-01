@@ -108,7 +108,12 @@ describe("POST /api/backup", () => {
   });
 
   it("refuses unrelated JSON rather than wiping the store", async () => {
-    for (const body of ['{"hello":"world"}', "[1,2]", '{"forYou:seen":[1]}']) {
+    for (const body of [
+      '{"hello":"world"}',
+      "[1,2]",
+      '{"forYou:likes":"[]"}',
+      '{"data":{"seen":[1]}}',
+    ]) {
       expect((await upload(body)).status).toBe(422);
     }
     expect(store.replaceSnapshot).not.toHaveBeenCalled();
