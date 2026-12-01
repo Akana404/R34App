@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { noteRateLimit, RateLimited } from "@/lib/rateLimit";
 import { PAGE_SIZE, type Post } from "@/lib/types";
 import {
   MasonryColumns,
@@ -23,8 +24,6 @@ export type { MobileColumns } from "./MasonryColumns";
 const MAX_ENDLESS_PAGES = 40;
 const ENDLESS_STALE_PAGES = 3;
 
-/** Thrown so the grid can say "slow down" rather than "the API is down". */
-class RateLimited extends Error {}
 /** Thrown so the grid can explain the .env setup rather than blame the API. */
 class NotConfigured extends Error {}
 
@@ -37,7 +36,10 @@ async function getPosts(
   const res = await fetch(
     `/api/posts?tags=${encodeURIComponent(tags)}&page=${page}${limitParam}`,
   );
-  if (res.status === 429) throw new RateLimited("rate limited");
+  if (res.status === 429) {
+    noteRateLimit();
+    throw new RateLimited();
+  }
   if (res.status === 503) throw new NotConfigured("not configured");
   if (!res.ok) throw new Error("failed to load posts");
   return res.json();
@@ -123,7 +125,9 @@ export function PostGrid({
         .filter((r) => r.status === "fulfilled")
         .map((r) => r.value);
       if (pages.length === 0 && results.length > 0) {
-        throw (results[0] as PromiseRejectedResult).reason;
+        // A 429 among the failures decides: it must not be retried.
+        const reasons = results.map((r) => (r as PromiseRejectedResult).reason);
+        throw reasons.find((r) => r instanceof RateLimited) ?? reasons[0];
       }
       // Interleave round-robin so the visible page mixes all sub-queries
       // instead of showing them in blocks.
@@ -222,7 +226,14 @@ export function PostGrid({
     if (!sentinel) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasNextPage && !isFetchingNextPage) {
+        // After a failure only the Retry button asks again: re-observing
+        // fires at once while the sentinel is in view, which would loop.
+        if (
+          entries[0].isIntersecting &&
+          hasNextPage &&
+          !isFetchingNextPage &&
+          !error
+        ) {
           fetchNextPage();
         }
       },
@@ -233,7 +244,7 @@ export function PostGrid({
     // `posts.length` is in here because the sentinel only exists once there
     // is something to render: without it the observer is never attached on a
     // feed whose first page already ends the list.
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, posts.length]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, error, posts.length]);
 
   if (isLoading) {
     return (

@@ -3,6 +3,7 @@ import { act } from "@testing-library/react";
 import { vi, type Mock } from "vitest";
 import { createSchema, type Db } from "@/lib/db";
 import { hydrateContent, resetContent } from "@/lib/prefs";
+import { resetRateLimit } from "@/lib/rateLimit";
 import type { StoreContent, TagMetaEntry } from "@/lib/state";
 import * as store from "@/lib/store";
 import { resetTagMeta } from "@/lib/tagmeta";
@@ -38,6 +39,7 @@ export interface Seed extends Partial<StoreContent> {
 export function installStore(seed: Seed = {}): StoreHarness {
   resetContent();
   resetTagMeta();
+  resetRateLimit();
 
   const db = createSchema(new Database(":memory:"));
   store.replaceSnapshot(db, {

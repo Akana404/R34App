@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useTaste } from "@/lib/prefs";
+import { RATE_LIMIT_PAUSE_MS } from "@/lib/rateLimit";
 import {
   COVERAGE,
   fetchTagMetaForPost,
@@ -11,9 +12,6 @@ import {
 
 /** Pause between lookups — this is a background nicety, not a race. */
 const DELAY_MS = 1500;
-/** After a failed lookup (a 429, a flaky network), stand back a while
- * instead of hammering on at the regular pace. */
-const ERROR_BACKOFF_MS = 60_000;
 
 /**
  * Fills the tag metadata store from liked posts, one lookup at a time.
@@ -65,7 +63,8 @@ export function TagMetaSync() {
           await pause(DELAY_MS);
         } catch {
           if (cancelled) break;
-          await pause(ERROR_BACKOFF_MS);
+          // Stand back instead of hammering on at the regular pace.
+          await pause(RATE_LIMIT_PAUSE_MS);
         }
       }
     })();
