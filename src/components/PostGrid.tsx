@@ -273,13 +273,13 @@ export function PostGrid({
           <code className="rounded bg-neutral-800 px-1.5 py-0.5 text-neutral-200">
             .env
           </code>{" "}
-          next to <code className="rounded bg-neutral-800 px-1.5 py-0.5 text-neutral-200">package.json</code>:
+          next to <code className="rounded bg-neutral-800 px-1.5 py-0.5 text-neutral-200">docker-compose.yaml</code>:
         </p>
         <pre className="mb-4 overflow-x-auto rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm text-neutral-300">
           {"API_KEY=your-api-key\nUSER_ID=your-user-id"}
         </pre>
         <p className="mb-4 text-sm text-neutral-400">
-          Restart the server afterwards (<code className="rounded bg-neutral-800 px-1.5 py-0.5 text-neutral-200">npm run dev</code>) — the key stays on
+          Then run <code className="rounded bg-neutral-800 px-1.5 py-0.5 text-neutral-200">docker compose up -d</code> again — the key stays on
           the server and never reaches the browser.
         </p>
         <button
