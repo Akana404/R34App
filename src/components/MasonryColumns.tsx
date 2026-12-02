@@ -90,6 +90,11 @@ export function MasonryColumns({
                 onOpen={() => setOpenIndex(index)}
               />
             ))}
+            {/* One load trigger per column: the feed pages once the
+                *shortest* column runs out, not the tallest — a single comic
+                strip used to push the only trigger thousands of pixels below
+                the other columns' ends. */}
+            <div data-load-more aria-hidden />
           </div>
         ))}
       </div>
