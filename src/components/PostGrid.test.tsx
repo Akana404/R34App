@@ -39,18 +39,31 @@ function serve(pages: Post[][]) {
 
 /** Captures the infinite-scroll observer so a test can trigger paging. */
 let triggerNextPage: (() => void) | null = null;
+/** Reports which of the observed triggers are in view, in observe order. */
+let reportInView: ((inView: boolean[]) => void) | null = null;
+let observed: Element[] = [];
 function stubIntersectionObserver() {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
       constructor(private cb: IntersectionObserverCallback) {
+        observed = [];
         triggerNextPage = () =>
           this.cb(
             [{ isIntersecting: true } as IntersectionObserverEntry],
             this as unknown as IntersectionObserver,
           );
+        reportInView = (inView) =>
+          this.cb(
+            inView.map(
+              (isIntersecting) => ({ isIntersecting }) as IntersectionObserverEntry,
+            ),
+            this as unknown as IntersectionObserver,
+          );
       }
-      observe() {}
+      observe(target: Element) {
+        observed.push(target);
+      }
       disconnect() {}
       unobserve() {}
     },
@@ -342,6 +355,18 @@ describe("PostGrid", () => {
     // Setup guidance, not the misleading "the API may be down".
     expect(screen.queryByText(/API may be down/)).toBeNull();
     expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+  });
+
+  it("pages once any column runs out, not only the tallest", async () => {
+    // A comic strip makes one column far taller than the other; the short
+    // column's end must be enough to pull the next page.
+    const strip = { ...post(1), height: 2000, sample_height: 2000 };
+    serve([[strip, post(2)], [post(3)]]);
+    renderGrid(<PostGrid tags={["a"]} mobileColumns={2} endless />);
+    await waitFor(() => expect(shownIds()).toEqual([1, 2]));
+    await waitFor(() => expect(observed).toHaveLength(2));
+    reportInView!([false, true]);
+    await waitFor(() => expect(shownIds()).toContain(3));
   });
 
   it("stops paging when a page comes back short", async () => {

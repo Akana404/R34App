@@ -96,7 +96,7 @@ export function PostGrid({
   emptyMessage,
 }: PostGridProps) {
   const tagString = tags.join(" ");
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const columnCount = useColumnCount(mobileColumns);
 
   const {
@@ -222,14 +222,18 @@ export function PostGrid({
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
+    // One trigger per column (see MasonryColumns): whichever column ends
+    // first pulls the next page.
+    const targets = gridRef.current?.querySelectorAll("[data-load-more]");
+    if (!targets?.length) return;
     const observer = new IntersectionObserver(
       (entries) => {
         // After a failure only the Retry button asks again: re-observing
-        // fires at once while the sentinel is in view, which would loop.
+        // fires at once while a trigger is in view, which would loop.
+        // While no failure, that same re-fire is what keeps paging until a
+        // short column next to a very tall post has filled up.
         if (
-          entries[0].isIntersecting &&
+          entries.some((entry) => entry.isIntersecting) &&
           hasNextPage &&
           !isFetchingNextPage &&
           !error
@@ -239,12 +243,20 @@ export function PostGrid({
       },
       { rootMargin: "800px" },
     );
-    observer.observe(sentinel);
+    targets.forEach((target) => observer.observe(target));
     return () => observer.disconnect();
-    // `posts.length` is in here because the sentinel only exists once there
+    // `posts.length` is in here because the triggers only exist once there
     // is something to render: without it the observer is never attached on a
-    // feed whose first page already ends the list.
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, error, posts.length]);
+    // feed whose first page already ends the list. `columnCount` because a
+    // breakpoint change rebuilds the columns, and with them the triggers.
+  }, [
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    error,
+    posts.length,
+    columnCount,
+  ]);
 
   if (isLoading) {
     return (
@@ -318,12 +330,12 @@ export function PostGrid({
     // sentinel around so the observer can still pull further pages.
     if (hasNextPage || isFetchingNextPage) {
       return (
-        <>
+        <div ref={gridRef}>
           <p className="py-16 text-center text-sm text-neutral-500">
             Loading more…
           </p>
-          <div ref={sentinelRef} className="h-1" />
-        </>
+          <div data-load-more className="h-1" />
+        </div>
       );
     }
     return (
@@ -337,16 +349,17 @@ export function PostGrid({
 
   return (
     <>
-      <MasonryColumns
-        posts={posts}
-        mobileColumns={mobileColumns}
-        dismissable={dismissable}
-        hasMore={hasNextPage && !error}
-        loadingMore={isFetchingNextPage}
-        pagesLoaded={data?.pages.length ?? 0}
-        onNeedMore={loadMore}
-      />
-      <div ref={sentinelRef} className="h-1" />
+      <div ref={gridRef}>
+        <MasonryColumns
+          posts={posts}
+          mobileColumns={mobileColumns}
+          dismissable={dismissable}
+          hasMore={hasNextPage && !error}
+          loadingMore={isFetchingNextPage}
+          pagesLoaded={data?.pages.length ?? 0}
+          onNeedMore={loadMore}
+        />
+      </div>
       {isFetchingNextPage && (
         <p className="py-6 text-center text-sm text-neutral-500">Loading more…</p>
       )}
